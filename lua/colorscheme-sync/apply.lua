@@ -10,7 +10,7 @@ function M.apply(theme, opts)
   opts = opts or {}
   if vim.g._csync_applying then return false end
 
-  local item = catalog.resolve(theme)
+  local item = type(theme) == "table" and theme or catalog.resolve_any(theme)
   local cfg = config.get()
   local previous_key = vim.g.pure_colorscheme
   local item_bg = (item.opts and item.opts.background) or "dark"
@@ -42,7 +42,7 @@ function M.apply(theme, opts)
 
   vim.g.transparent_background = transparency_pref
   transparency.apply(cfg.transparent_groups)
-  state.persist(cfg.state_file, item.key, transparency_pref)
+  state.persist(cfg.state_file, item.key, transparency_pref, vim.o.background)
 
   if opts.sync_external ~= false then
     sync.request(item)
@@ -67,27 +67,45 @@ function M.toggle_background()
   return M.set_background_mode("dark")
 end
 
+function M.variant_for(key, mode)
+  for _, pair in ipairs(config.get().variants) do
+    if pair.dark == key or pair.light == key then
+      return pair[mode]
+    end
+  end
+  return nil
+end
+
 function M.set_background_mode(mode, opts)
-  local current = catalog.resolve(vim.g.pure_colorscheme or vim.g.colors_name or config.get().default)
+  local current = catalog.resolve_any(vim.g.pure_colorscheme or vim.g.colors_name or config.get().default)
+
+  local variant_key = M.variant_for(current.key, mode)
+  if not variant_key and not current.fixed_background then
+    local persisted = state.load(config.get().state_file)
+    variant_key = persisted and persisted.last and persisted.last[mode]
+  end
+  if variant_key then
+    if variant_key == current.key then return false end
+    local variant = catalog.resolve_any(variant_key)
+    return M.apply(vim.tbl_extend("force", {}, variant, {
+      opts = vim.tbl_extend("force", {}, variant.opts or {}, { background = mode }),
+    }), opts)
+  end
+
   local current_mode = (current.opts and current.opts.background) or "dark"
 
   if current.fixed_background and mode ~= current_mode then
     return false
   end
 
-  local target = catalog.find_family_variant(current, mode)
-  if target then
-    return M.apply(target, opts)
+  if current_mode == mode then
+    return false
   end
 
-  local fallback = {
-    key = current.key .. "-" .. mode,
-    label = current.label,
-    scheme = current.scheme,
-    plugin = current.plugin,
+  local new_theme = vim.tbl_extend("force", {}, current, {
     opts = vim.tbl_extend("force", {}, current.opts or {}, { background = mode }),
-  }
-  return M.apply(fallback, opts)
+  })
+  return M.apply(new_theme, opts)
 end
 
 return M

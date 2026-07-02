@@ -66,6 +66,24 @@ do
   assert_eq(updated, toml, "alacritty content unchanged")
 end
 
+do
+  local toml = table.concat({
+    "[fonts]",
+    "size = 15",
+    "",
+    "[colors]",
+    'background = "#1e1e2e"',
+    'foreground = "#cdd6f4"',
+    'cursor = "#f5e0dc"',
+  }, "\n") .. "\n"
+
+  local updated, changed = alacritty.replace_primary_values(toml, { bg = "#ffffff", fg = "#000000" }, "colors")
+  assert_true(changed, "rio colors replace changed")
+  assert_true(updated:find('background = "#ffffff"', 1, true) ~= nil, "rio bg updated")
+  assert_true(updated:find('foreground = "#000000"', 1, true) ~= nil, "rio fg updated")
+  assert_true(updated:find('cursor = "#f5e0dc"', 1, true) ~= nil, "rio cursor preserved")
+end
+
 -- ===== adapters/btop =====
 local btop = require("colorscheme-sync.adapters.btop")
 

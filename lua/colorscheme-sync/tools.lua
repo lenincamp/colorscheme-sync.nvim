@@ -14,6 +14,10 @@ function M.alacritty(ctx)
   return require("colorscheme-sync.adapters.alacritty").sync(ctx)
 end
 
+function M.rio(ctx)
+  return require("colorscheme-sync.adapters.rio").sync(ctx)
+end
+
 function M.lazygit(ctx)
   return require("colorscheme-sync.adapters.lazygit").sync(ctx)
 end

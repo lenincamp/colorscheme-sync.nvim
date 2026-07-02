@@ -49,13 +49,12 @@ local reenter_ok = apply.apply("habamax", { notify = false })
 t.eq(false, reenter_ok, "apply returns false during reentrancy")
 vim.g._csync_applying = false
 
--- TEST: toggle_background switches dark/light within family
+-- TEST: toggle_background switches dark/light
 vim.g.transparent_background = false
 apply.apply("default-dark", { notify = false })
 t.eq("dark", vim.o.background, "starts dark")
 apply.toggle_background()
 t.eq("light", vim.o.background, "toggles to light")
-t.eq("default-light", vim.g.pure_colorscheme, "toggles to light variant")
 
 -- TEST: toggle_background blocked for fixed_background
 apply.apply("habamax", { notify = false })
@@ -76,6 +75,43 @@ config.set({
 catalog.build_map(test_themes)
 apply.apply("default-dark", { notify = false })
 t.eq("default-dark", changed_to, "on_change fires with applied theme")
+
+-- TEST: variants swap the theme when the background mode changes
+config.set({
+  default = "default-dark",
+  themes = test_themes,
+  aliases = {},
+  variants = { { dark = "default-dark", light = "default-light" } },
+  state_file = state_file,
+  sync_tools = {},
+  system_sync = false,
+})
+catalog.build_map(test_themes)
+t.eq("default-light", apply.variant_for("default-dark", "light"), "variant_for dark -> light")
+t.eq("default-dark", apply.variant_for("default-light", "dark"), "variant_for light -> dark")
+t.eq(nil, apply.variant_for("unpaired", "light"), "variant_for unpaired is nil")
+
+apply.apply("default-dark", { notify = false, sync_external = false })
+apply.set_background_mode("light", { notify = false, sync_external = false })
+t.eq("default-light", vim.g.pure_colorscheme, "set_background_mode applies the light variant")
+t.eq("light", vim.o.background, "background is light after variant swap")
+t.eq(false, apply.set_background_mode("light", { notify = false, sync_external = false }), "already on the light variant")
+
+-- TEST: without variants, the last theme chosen for each mode is remembered
+config.set({
+  default = "default-dark",
+  themes = test_themes,
+  aliases = {},
+  state_file = state_file,
+  sync_tools = {},
+  system_sync = false,
+})
+apply.apply("default-light", { notify = false, sync_external = false })
+apply.apply("default-dark", { notify = false, sync_external = false })
+apply.set_background_mode("light", { notify = false, sync_external = false })
+t.eq("default-light", vim.g.pure_colorscheme, "remembered light theme restored")
+apply.set_background_mode("dark", { notify = false, sync_external = false })
+t.eq("default-dark", vim.g.pure_colorscheme, "remembered dark theme restored")
 
 -- Cleanup
 vim.fn.delete(tmpdir, "rf")

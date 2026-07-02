@@ -4,7 +4,8 @@ local palette = require("colorscheme-sync.palette")
 
 local M = {}
 
-function M.replace_primary_values(content, colors)
+function M.replace_primary_values(content, colors, section_name)
+  section_name = section_name or "colors.primary"
   local has_final_newline = content:sub(-1) == "\n"
   local lines = vim.split(content, "\n", { plain = true })
   local in_primary = false
@@ -18,7 +19,7 @@ function M.replace_primary_values(content, colors)
   for index, line in ipairs(lines) do
     local section = line:match("^%s*%[([^%]]+)%]%s*$")
     if section then
-      in_primary = section == "colors.primary"
+      in_primary = section == section_name
     elseif in_primary then
       local updated_line = line
       if not background_updated then
